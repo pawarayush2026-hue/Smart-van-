@@ -1,1 +1,263 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart College Van System</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172b42}
+header{background:#10243a;color:white;padding:22px 18px}
+header h2{margin:0 0 6px}
+header p{margin:0;color:#c5d4e3;font-size:13px}
+.container{max-width:850px;margin:auto;padding:16px}
+.card{background:white;padding:18px;border-radius:15px;margin-bottom:15px;box-shadow:0 3px 15px #10243a12}
+h3{margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:bold;margin:12px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #d6dfeb;border-radius:9px;font-size:15px;background:white}
+button{border:0;border-radius:9px;padding:12px 16px;background:#1768d5;color:white;font-weight:bold;font-size:14px;margin:5px 3px 5px 0}
+button.green{background:#15945d}
+button.red{background:#d94343}
+button.gray{background:#536579}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:15px}
+.tabs button{margin:0;padding:12px 4px}
+.tabs button.active{background:#10243a}
+.stat{background:#eaf2ff;padding:14px;border-radius:10px;margin:7px 0}
+.small{font-size:12px;color:#64748b}
+#map{height:300px;border-radius:12px;z-index:1}
+.item{padding:12px 0;border-bottom:1px solid #e8edf3}
+.item:last-child{border:0}
+.pill{font-size:11px;padding:5px 9px;border-radius:20px;background:#e1f5e9;color:#147a45}
+.notice{background:#fff6df;padding:12px;border-radius:9px;font-size:12px;color:#775515;line-height:1.5}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h2>🚌 SMART COLLEGE VAN</h2>
+  <p>Smart • Safe • Connected Transport</p>
+</header>
+
+<div class="container">
+  <div class="card">
+    <label>Select Dashboard</label>
+    <div class="tabs">
+      <button class="active" onclick="showPage('student',this)">🎓 Student</button>
+      <button onclick="showPage('driver',this)">🚐 Driver</button>
+      <button onclick="showPage('owner',this)">👤 Owner</button>
+    </div>
+    <div class="small">Van 01 • Driver: Vishal Dada • Approx. 15 students</div>
+  </div>
+
+  <!-- STUDENT -->
+  <section id="student">
+    <div class="card">
+      <h3>Student Dashboard</h3>
+      <label>Your Name</label>
+      <input id="studentName" placeholder="Enter your name">
+      <label>Pickup Stop</label>
+      <input id="studentStop" placeholder="Enter your pickup stop">
+      <p class="small">Select whether you need today's pickup.</p>
+      <button class="green" onclick="book('Coming')">✓ Coming</button>
+      <button class="red" onclick="book('Not Coming')">✕ Not Coming</button>
+      <p id="bookingMessage" class="small"></p>
+    </div>
+    <div class="card">
+      <h3>📍 Track Your Van</h3>
+      <div class="stat">
+        <b>Van 01</b><br>
+        <span class="small">Driver: Vishal Dada</span>
+        <p id="studentGps" class="small">Waiting for driver to start GPS sharing.</p>
+      </div>
+      <div id="studentMap" style="height:300px;border-radius:12px"></div>
+      <p class="small">Map location updates only when GPS is shared from the driver's active browser.</p>
+    </div>
+  </section>
+
+  <!-- DRIVER -->
+  <section id="driver" class="hidden">
+    <div class="card">
+      <h3>Driver Dashboard</h3>
+      <div class="stat">
+        <b>Vishal Dada</b><br>
+        <span class="small">Assigned Vehicle: Van 01</span>
+      </div>
+      <button class="green" onclick="startTrip()">▶ Start Trip & GPS</button>
+      <button class="red" onclick="stopTrip()">■ Stop Trip</button>
+      <p id="driverStatus" class="small">Trip not started.</p>
+    </div>
+    <div class="card">
+      <h3>Today's Pickup List</h3>
+      <div id="pickupList"><p class="small">No bookings yet.</p></div>
+    </div>
+    <div class="card">
+      <h3>📍 Driver Map</h3>
+      <div id="driverMap" style="height:300px;border-radius:12px"></div>
+      <p class="small">Pickup stops entered by students will appear in the list. GPS requires location permission.</p>
+    </div>
+  </section>
+
+  <!-- OWNER -->
+  <section id="owner" class="hidden">
+    <div class="card">
+      <h3>Owner Dashboard</h3>
+      <div class="stat"><b>1 Van</b><br><span class="small">Van 01 – Vishal Dada</span></div>
+      <div class="stat"><b id="totalComing">0</b><br><span class="small">Coming bookings on this device</span></div>
+      <div class="stat"><b id="totalNot">0</b><br><span class="small">Not Coming bookings on this device</span></div>
+    </div>
+    <div class="card">
+      <h3>All Student Bookings</h3>
+      <div id="ownerList"><p class="small">No bookings yet.</p></div>
+    </div>
+    <div class="card">
+      <h3>Van 01 Location</h3>
+      <p id="ownerGps" class="small">Waiting for GPS.</p>
+      <div id="ownerMap" style="height:300px;border-radius:12px"></div>
+    </div>
+  </section>
+
+  <div class="notice">
+    <b>Prototype notice:</b> This version stores demo bookings in the current browser only. It does not yet provide secure user accounts or cross-phone data sharing. Do not use it for actual student transport coordination until authentication and shared database are connected.
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let bookings = JSON.parse(localStorage.getItem("vanBookings") || "[]");
+let tripActive = false;
+let watchId = null;
+let currentPosition = null;
+let maps = {};
+let markers = {};
+
+function showPage(page,button){
+  ["student","driver","owner"].forEach(id=>{
+    document.getElementById(id).classList.toggle("hidden",id!==page);
+  });
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+  setTimeout(()=>{
+    if(maps[page]) maps[page].invalidateSize();
+  },100);
+  if(page==="driver") renderBookings();
+  if(page==="owner") renderOwner();
+}
+
+function book(status){
+  let name=document.getElementById("studentName").value.trim();
+  let stop=document.getElementById("studentStop").value.trim();
+  if(!name || !stop){
+    alert("Please enter your name and pickup stop.");
+    return;
+  }
+  bookings=bookings.filter(b=>b.name.toLowerCase()!==name.toLowerCase());
+  bookings.push({name,stop,status});
+  localStorage.setItem("vanBookings",JSON.stringify(bookings));
+  document.getElementById("bookingMessage").textContent=
+    "Your booking status: "+status;
+  renderBookings();
+  renderOwner();
+}
+
+function renderBookings(){
+  let html="";
+  bookings.forEach(b=>{
+    html+=`<div class="item"><b>${safe(b.name)}</b>
+    <span class="pill">${safe(b.status)}</span>
+    <br><span class="small">Pickup: ${safe(b.stop)}</span></div>`;
+  });
+  document.getElementById("pickupList").innerHTML=html||"No bookings yet.";
+}
+
+function renderOwner(){
+  let coming=bookings.filter(b=>b.status==="Coming").length;
+  document.getElementById("totalComing").textContent=coming;
+  document.getElementById("totalNot").textContent=bookings.length-coming;
+  let html="";
+  bookings.forEach(b=>{
+    html+=`<div class="item"><b>${safe(b.name)}</b> – ${safe(b.stop)}
+    <br><span class="small">${safe(b.status)}</span></div>`;
+  });
+  document.getElementById("ownerList").innerHTML=html||"No bookings yet.";
+}
+
+function safe(value){
+  return String(value).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+function startTrip(){
+  if(!navigator.geolocation){
+    alert("GPS is not supported by this browser.");
+    return;
+  }
+  if(!window.isSecureContext){
+    alert("GPS needs a secure HTTPS website. Open the published GitHub Pages website.");
+    return;
+  }
+  if(watchId!==null) return;
+  tripActive=true;
+  document.getElementById("driverStatus").textContent="Requesting GPS permission...";
+  watchId=navigator.geolocation.watchPosition(pos=>{
+    currentPosition={
+      lat:pos.coords.latitude,
+      lng:pos.coords.longitude
+    };
+    updateMaps();
+    document.getElementById("driverStatus").textContent="Trip active – GPS sharing ON.";
+    document.getElementById("studentGps").textContent="GPS active on this browser.";
+    document.getElementById("ownerGps").textContent="GPS active on this browser.";
+  },err=>{
+    document.getElementById("driverStatus").textContent="GPS error: "+err.message;
+    stopTrip();
+  },{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
+}
+
+function stopTrip(){
+  if(watchId!==null) navigator.geolocation.clearWatch(watchId);
+  watchId=null;
+  tripActive=false;
+  document.getElementById("driverStatus").textContent="Trip stopped. GPS sharing OFF.";
+  document.getElementById("studentGps").textContent="Driver has stopped GPS sharing.";
+  document.getElementById("ownerGps").textContent="Trip stopped.";
+}
+
+function makeMap(id){
+  if(!document.getElementById(id)) return;
+  let map=L.map(id).setView([20.0,73.78],12);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    attribution:"© OpenStreetMap contributors"
+  }).addTo(map);
+  maps[id]=map;
+}
+
+function updateMaps(){
+  if(!currentPosition) return;
+  ["student","driver","owner"].forEach(page=>{
+    let map=maps[page];
+    if(!map) return;
+    let key=page;
+    if(!markers[key]){
+      markers[key]=L.marker([currentPosition.lat,currentPosition.lng])
+        .addTo(map).bindPopup("Van 01 – Vishal Dada");
+    }else{
+      markers[key].setLatLng([currentPosition.lat,currentPosition.lng]);
+    }
+    map.setView([currentPosition.lat,currentPosition.lng],15);
+  });
+}
+
+window.addEventListener("load",()=>{
+  makeMap("studentMap");
+  makeMap("driverMap");
+  makeMap("ownerMap");
+  renderBookings();
+  renderOwner();
+});
+</script>
+</body>
+</html>
+
